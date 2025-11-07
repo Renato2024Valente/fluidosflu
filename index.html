@@ -1,0 +1,685 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Simuladores — Mecânica dos Fluidos (5 em 1) + Relatório</title>
+<style>
+  :root{
+    --bg:#0a0f24;         /* fundo escuro */
+    --panel:#0f1633;      /* cartões/painéis */
+    --ink:#eaf0ff;        /* texto primário */
+    --muted:#a7b4df;      /* texto secundário */
+    --brand:#77ffd9;      /* ciano neon */
+    --accent:#6aa8ff;     /* azul neon */
+    --pink:#ff7ad9;       /* rosa vibrante */
+    --warn:#ffd780;       /* amarelo */
+    --ok:#9bff7a;         /* verde */
+    --line:rgba(255,255,255,.10);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; font: 400 15px/1.6 "Inter", system-ui, -apple-system, Segoe UI, Roboto;
+    color:var(--ink); background: radial-gradient(1200px 800px at 20% -10%, #14204a55 0%, #0a0f24 40%), var(--bg);
+  }
+  header{
+    padding:24px 16px; text-align:center; position:sticky; top:0; z-index:10;
+    background: linear-gradient(180deg, #0a0f24cc 0%, #0a0f2400 100%);
+    backdrop-filter: blur(6px);
+  }
+  h1{margin:0 0 6px; font-size:clamp(18px,4vw,28px)}
+  .sub{color:var(--muted); font-size:14px}
+  .wrap{max-width:1200px; margin:0 auto; padding:16px}
+  .tabs{display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin:8px 0 18px}
+  .tab{cursor:pointer; padding:10px 14px; border:1px solid var(--line); border-radius:999px;
+       background:linear-gradient(180deg,#151c46 0%, #10163a 100%);
+       color:var(--ink); user-select:none; transition:.2s; font-weight:600; font-size:14px;}
+  .tab:hover{transform:translateY(-1px); box-shadow:0 6px 18px #0006}
+  .tab.active{outline:2px solid var(--brand); box-shadow:0 0 0 2px #000, 0 8px 22px #00ffd526}
+
+  .panel{display:none; border:1px solid var(--line); border-radius:16px; overflow:hidden;
+         background:linear-gradient(180deg,#0f1633 0%, #0b1130 100%); box-shadow: 0 20px 60px #0008}
+  .panel.active{display:grid}
+  .panel-inner{display:grid; grid-template-columns:1fr 340px; gap:0; min-height:520px}
+  @media(max-width:950px){ .panel-inner{grid-template-columns:1fr} }
+
+  canvas{width:100%; height:520px; display:block; background:linear-gradient(180deg,#0c1230 0%, #0a102b 100%)}
+
+  .controls{padding:16px; border-left:1px solid var(--line); background:#0b1335}
+  .controls h3{margin:0 0 6px}
+  .controls .hint{color:var(--muted); font-size:13px; margin-bottom:10px}
+  .ctrl{margin:12px 0}
+  .ctrl label{display:flex; justify-content:space-between; gap:8px; font-weight:600}
+  .ctrl input[type=range]{width:100%}
+  .val{color:var(--brand)}
+  .pill{display:inline-block; padding:2px 8px; border-radius:999px; background:#1a2355; border:1px solid var(--line); font-size:12px}
+  .kpi{display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin-top:8px}
+  .kpi .card{border:1px solid var(--line); border-radius:12px; padding:10px; background:#0f173c}
+  .card .big{font:700 20px/1 var(--font, Inter); color:var(--ok)}
+  .row{display:flex; align-items:center; gap:8px; flex-wrap:wrap}
+  .btn{cursor:pointer; padding:8px 12px; border-radius:10px; border:1px solid var(--line); background:#141d49; color:var(--ink); font-weight:600}
+  .btn:hover{filter:brightness(1.15)}
+
+  /* Relatório */
+  .report{margin-top:24px; border:1px dashed var(--line); border-radius:14px; overflow:hidden}
+  .report header{position:static; background:none; padding:16px; text-align:left}
+  .report .paper{background:#0b1335; padding:18px}
+  .grid2{display:grid; grid-template-columns:1fr 1fr; gap:12px}
+  .grid3{display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px}
+  textarea, input[type=text]{width:100%; padding:10px; border-radius:10px; border:1px solid var(--line); background:#0f173c; color:var(--ink)}
+  textarea{min-height:110px}
+  table{width:100%; border-collapse:collapse; font-size:14px}
+  th,td{border:1px solid var(--line); padding:8px}
+  th{background:#111a46}
+  .printbar{display:flex; gap:8px; justify-content:flex-end; padding:10px 16px; background:#0f1633; border-top:1px solid var(--line)}
+
+  @media print{
+    body{background:#fff; color:#000}
+    header, .tabs, .panel, .printbar .btn.save{display:none !important}
+    .report{border:none}
+    .report .paper{background:#fff}
+    .report *{color:#000 !important}
+    textarea, input[type=text]{border:1px solid #0003}
+  }
+
+  /* Micro animações decorativas */
+  .glow{box-shadow:0 0 32px #6aa8ff33 inset, 0 0 80px #77ffd926}
+</style>
+</head>
+<body>
+  <header class="wrap">
+    <h1>Simuladores — Mecânica dos Fluidos (5 em 1)</h1>
+    <div class="sub">Vazão/Continuidade • Venturi/Bernoulli • Pressão Hidrostática • Densidade/Empuxo • Viscosidade (Queda de Esfera)</div>
+  </header>
+
+  <div class="wrap">
+    <!-- Tabs -->
+    <div class="tabs" id="tabs"></div>
+
+    <!-- Panels (1) CONTINUIDADE -------------------------------------------------->
+    <section class="panel active" id="panel-0">
+      <div class="panel-inner">
+        <canvas id="cv0"></canvas>
+        <aside class="controls">
+          <h3>Vazão & Continuidade <span class="pill">Q = A·v</span></h3>
+          <div class="hint">Ajuste os raios dos trechos e a velocidade inicial. O simulador mantém a vazão constante (A₁·v₁ = A₂·v₂).</div>
+          <div class="ctrl">
+            <label>Raio 1 (cm) <span class="val" id="v_r1"></span></label>
+            <input type="range" id="r1" min="2" max="10" value="6" step="0.1"/>
+          </div>
+          <div class="ctrl">
+            <label>Raio 2 (cm) <span class="val" id="v_r2"></span></label>
+            <input type="range" id="r2" min="1" max="12" value="3" step="0.1"/>
+          </div>
+          <div class="ctrl">
+            <label>Velocidade v₁ (m/s) <span class="val" id="v_v1"></span></label>
+            <input type="range" id="v1" min="0.2" max="6" value="1.6" step="0.1"/>
+          </div>
+          <div class="kpi">
+            <div class="card"><div>Área A₁ (m²)</div><div class="big" id="k_a1">—</div></div>
+            <div class="card"><div>Área A₂ (m²)</div><div class="big" id="k_a2">—</div></div>
+            <div class="card"><div>v₂ (m/s)</div><div class="big" id="k_v2">—</div></div>
+            <div class="card"><div>Vazão Q (m³/s)</div><div class="big" id="k_q">—</div></div>
+          </div>
+          <div class="row" style="margin-top:10px">
+            <button class="btn" onclick="resetContinuity()">Resetar</button>
+            <span class="pill">Partículas = fluxo</span>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Panels (2) VENTURI -------------------------------------------------->
+    <section class="panel" id="panel-1">
+      <div class="panel-inner">
+        <canvas id="cv1"></canvas>
+        <aside class="controls">
+          <h3>Venturi & Bernoulli <span class="pill">P + ½ρv² = const</span></h3>
+          <div class="hint">Assuma tubo horizontal. A contração acelera o fluxo e reduz a pressão estática. As colunas manométricas mostram Δh.</div>
+          <div class="ctrl">
+            <label>ρ (kg/m³) <span class="val" id="v_rhoV"></span></label>
+            <input type="range" id="rhoV" min="500" max="1400" value="1000" step="10"/>
+          </div>
+          <div class="ctrl">
+            <label>v₁ (m/s) <span class="val" id="v_v1v"></span></label>
+            <input type="range" id="v1v" min="0.5" max="8" value="2.0" step="0.1"/>
+          </div>
+          <div class="ctrl">
+            <label>Razão de Garganta (A₂/A₁) <span class="val" id="v_ratio"></span></label>
+            <input type="range" id="ratio" min="0.2" max="0.9" value="0.4" step="0.01"/>
+          </div>
+          <div class="kpi">
+            <div class="card"><div>v₂ (m/s)</div><div class="big" id="k_v2v">—</div></div>
+            <div class="card"><div>ΔP = P₁−P₂ (Pa)</div><div class="big" id="k_dp">—</div></div>
+            <div class="card"><div>Δh (m)</div><div class="big" id="k_dh">—</div></div>
+          </div>
+          <div class="row" style="margin-top:10px">
+            <button class="btn" onclick="resetVenturi()">Resetar</button>
+            <span class="pill">Manômetro de água</span>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Panels (3) HIDROSTÁTICA -------------------------------------------------->
+    <section class="panel" id="panel-2">
+      <div class="panel-inner">
+        <canvas id="cv2"></canvas>
+        <aside class="controls">
+          <h3>Pressão Hidrostática <span class="pill">ΔP = ρ g h</span></h3>
+          <div class="hint">Aumente a profundidade e veja a pressão no manômetro do mergulhador.</div>
+          <div class="ctrl">
+            <label>ρ (kg/m³) <span class="val" id="v_rhoH"></span></label>
+            <input type="range" id="rhoH" min="500" max="1400" value="1000" step="10"/>
+          </div>
+          <div class="ctrl">
+            <label>Profundidade h (m) <span class="val" id="v_h"></span></label>
+            <input type="range" id="h" min="0" max="30" value="8" step="0.5"/>
+          </div>
+          <div class="kpi">
+            <div class="card"><div>ΔP (Pa)</div><div class="big" id="k_ph">—</div></div>
+            <div class="card"><div>ΔP (atm)</div><div class="big" id="k_phatm">—</div></div>
+          </div>
+          <div class="row" style="margin-top:10px">
+            <button class="btn" onclick="resetHydro()">Resetar</button>
+            <span class="pill">Gradiente de pressão visível</span>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Panels (4) DENSIDADE/EMPUXO -------------------------------------------------->
+    <section class="panel" id="panel-3">
+      <div class="panel-inner">
+        <canvas id="cv3"></canvas>
+        <aside class="controls">
+          <h3>Densidade & Empuxo <span class="pill">E = ρ<sub>fluido</sub>·V<sub>sub</sub>·g</span></h3>
+          <div class="hint">Ajuste as densidades. O bloco busca o equilíbrio conforme o empuxo iguala o peso.</div>
+          <div class="ctrl">
+            <label>ρ<sub>fluido</sub> (kg/m³) <span class="val" id="v_rhof"></span></label>
+            <input type="range" id="rhof" min="500" max="1400" value="1000" step="10"/>
+          </div>
+          <div class="ctrl">
+            <label>ρ<sub>objeto</sub> (kg/m³) <span class="val" id="v_rhos"></span></label>
+            <input type="range" id="rhos" min="100" max="2500" value="800" step="10"/>
+          </div>
+          <div class="ctrl">
+            <label>Tamanho do bloco (cm) <span class="val" id="v_size"></span></label>
+            <input type="range" id="size" min="6" max="20" value="12" step="1"/>
+          </div>
+          <div class="kpi">
+            <div class="card"><div>Fraç. Submersa</div><div class="big" id="k_frac">—</div></div>
+            <div class="card"><div>Empuxo (N)</div><div class="big" id="k_emp">—</div></div>
+          </div>
+          <div class="row" style="margin-top:10px">
+            <button class="btn" onclick="resetDensity()">Resetar</button>
+            <span class="pill">Flutua / Afunda</span>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Panels (5) VISCOSIDADE -------------------------------------------------->
+    <section class="panel" id="panel-4">
+      <div class="panel-inner">
+        <canvas id="cv4"></canvas>
+        <aside class="controls">
+          <h3>Viscosidade — Queda de Esfera <span class="pill">v<sub>t</sub> = 2 r² g (ρ<sub>s</sub>−ρ<sub>f</sub>)/(9 μ)</span></h3>
+          <div class="hint">A esfera acelera até a velocidade terminal conforme a lei de Stokes (regime laminar).</div>
+          <div class="ctrl">
+            <label>μ (Pa·s) <span class="val" id="v_mu"></span></label>
+            <input type="range" id="mu" min="0.05" max="2.5" value="0.8" step="0.05"/>
+          </div>
+          <div class="ctrl">
+            <label>ρ<sub>fluido</sub> (kg/m³) <span class="val" id="v_rhofV"></span></label>
+            <input type="range" id="rhofV" min="800" max="1400" value="1000" step="10"/>
+          </div>
+          <div class="ctrl">
+            <label>ρ<sub>esfera</sub> (kg/m³) <span class="val" id="v_rhosV"></span></label>
+            <input type="range" id="rhosV" min="500" max="8000" value="2500" step="50"/>
+          </div>
+          <div class="ctrl">
+            <label>Raio r (mm) <span class="val" id="v_rV"></span></label>
+            <input type="range" id="rV" min="4" max="20" value="8" step="1"/>
+          </div>
+          <div class="kpi">
+            <div class="card"><div>v<sub>t</sub> (m/s)</div><div class="big" id="k_vt">—</div></div>
+            <div class="card"><div>Tempo p/ 90% v<sub>t</sub> (s)</div><div class="big" id="k_tau">—</div></div>
+          </div>
+          <div class="row" style="margin-top:10px">
+            <button class="btn" onclick="resetVisc()">Resetar</button>
+            <span class="pill">Comparar fluidos (óleo x água)</span>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- RELATÓRIO -------------------------------------------------->
+    <section class="report glow" id="relatorio">
+      <header>
+        <h2 style="margin:0 0 8px">Modelo de Relatório de Atividade — 2º ano EM</h2>
+        <div class="sub">Use este modelo para registrar suas observações nos 5 simuladores.</div>
+      </header>
+      <div class="paper">
+        <div class="grid3">
+          <div><label>Aluno(a)
+            <input type="text" placeholder="Seu nome"/></label></div>
+          <div><label>Turma
+            <input type="text" placeholder="2º EM — A/B/C"/></label></div>
+          <div><label>Data
+            <input type="text" placeholder="__/__/2025"/></label></div>
+        </div>
+        <div class="grid3" style="margin-top:8px">
+          <div><label>Link para baixar EXEMPLO (opcional)
+            <input type="text" placeholder="Cole aqui o link do exemplo fornecido pelo professor"/>
+          </label></div>
+          <div><label>Link de evidências do aluno (Drive/Foto/Vídeo)
+            <input type="text" placeholder="Cole aqui o link com seus arquivos"/>
+          </label></div>
+          <div><label>Assinatura (nome completo)
+            <input type="text" placeholder="Assinatura do(a) aluno(a)"/>
+          </label></div>
+        </div>
+        <div class="grid2" style="margin-top:12px">
+          <div><label>Objetivo da atividade
+            <textarea placeholder="Ex.: Explorar continuidade, Bernoulli, pressão hidrostática, densidade e viscosidade, relacionando variáveis e interpretando gráficos/leituras."></textarea></label></div>
+          <div><label>Materiais (digitais)
+            <textarea placeholder="Simuladores HTML (5 em 1), computador/celular, anotações."></textarea></label></div>
+        </div>
+        <h3 style="margin:16px 0 6px">Tarefas por simulador</h3>
+        <table>
+          <thead>
+            <tr><th>Simulador</th><th>Variáveis testadas</th><th>Observações (o que aconteceu?)</th><th>Leituras (Q, v, ΔP, Δh, etc.)</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>1) Vazão/Continuidade</td><td><textarea></textarea></td><td><textarea></textarea></td><td><textarea></textarea></td></tr>
+            <tr><td>2) Venturi/Bernoulli</td><td><textarea></textarea></td><td><textarea></textarea></td><td><textarea></textarea></td></tr>
+            <tr><td>3) Pressão Hidrostática</td><td><textarea></textarea></td><td><textarea></textarea></td><td><textarea></textarea></td></tr>
+            <tr><td>4) Densidade/Empuxo</td><td><textarea></textarea></td><td><textarea></textarea></td><td><textarea></textarea></td></tr>
+            <tr><td>5) Viscosidade (queda de esfera)</td><td><textarea></textarea></td><td><textarea></textarea></td><td><textarea></textarea></td></tr>
+          </tbody>
+        </table>
+        <div class="grid2" style="margin-top:12px">
+          <div><label>Cálculos e justificativas
+            <textarea placeholder="Mostre um exemplo de cálculo: Q=A·v; ΔP=ρgh; v_t = 2 r² g (ρ_s−ρ_f)/(9 μ) ..."></textarea></label></div>
+          <div><label>Conclusões
+            <textarea placeholder="Explique as relações entre área e velocidade, pressão e velocidade, profundidade e pressão, densidade e flutuação, viscosidade e velocidade terminal."></textarea></label></div>
+        </div>
+        <div class="grid3" style="margin-top:12px">
+          <div><label>Dúvidas
+            <textarea></textarea></label></div>
+          <div><label>Autoavaliação (0–10)
+            <input type="text" placeholder="Ex.: 8"/></label></div>
+          <div><label>Referências
+            <textarea placeholder="Livro/links do professor"></textarea></label></div>
+        </div>
+      </div>
+      <div class="printbar">
+        <button class="btn" onclick="downloadExample()">Baixar EXEMPLO (preenchido)</button>
+        <button class="btn save" onclick="downloadReport()">Salvar como .HTML</button>
+        <button class="btn" onclick="window.print()">Imprimir / PDF</button>
+      </div>
+    </section>
+  </div>
+
+<script>
+  // ============================ UTIL ============================
+  const g = 9.81;
+  const pi = Math.PI;
+  const lerp = (a,b,t)=>a+(b-a)*t;
+  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+  const fmt=(n,dec=2)=>Number(n).toFixed(dec);
+
+  // Tabs
+  const tabNames = [
+    '1) Vazão & Continuidade',
+    '2) Venturi & Bernoulli',
+    '3) Pressão Hidrostática',
+    '4) Densidade & Empuxo',
+    '5) Viscosidade — Queda de Esfera'
+  ];
+  const tabsDiv = document.getElementById('tabs');
+  const panels = [...document.querySelectorAll('.panel')];
+  tabNames.forEach((t,i)=>{
+    const b = document.createElement('button'); b.className='tab'+(i===0?' active':''); b.textContent=t;
+    b.onclick=()=>{
+      document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+      b.classList.add('active');
+      panels.forEach(p=>p.classList.remove('active')); const panel = document.getElementById('panel-'+i); panel.classList.add('active'); const cvs = panel.querySelector('canvas'); if(cvs){ fitCanvas(cvs); }
+    };
+    tabsDiv.appendChild(b);
+  });
+
+  // ====================== (0) CONTINUIDADE ======================
+  const cv0 = document.getElementById('cv0'); const cx0=cv0.getContext('2d');
+  let c0w=0,c0h=0; const p0=[];
+  const el_r1 = document.getElementById('r1');
+  const el_r2 = document.getElementById('r2');
+  const el_v1 = document.getElementById('v1');
+  const k_a1 = document.getElementById('k_a1');
+  const k_a2 = document.getElementById('k_a2');
+  const k_v2 = document.getElementById('k_v2');
+  const k_q  = document.getElementById('k_q');
+  const v_r1 = document.getElementById('v_r1');
+  const v_r2 = document.getElementById('v_r2');
+  const v_v1 = document.getElementById('v_v1');
+
+  function mmToM(x){return x/1000}
+  function cmToM(x){return x/100}
+
+  function resetContinuity(){ el_r1.value=6; el_r2.value=3; el_v1.value=1.6; updateContinuity(true); }
+  function updateContinuity(reset=false){
+    v_r1.textContent=fmt(el_r1.value,1);
+    v_r2.textContent=fmt(el_r2.value,1);
+    v_v1.textContent=fmt(el_v1.value,1);
+    const r1m = cmToM(+el_r1.value);
+    const r2m = cmToM(+el_r2.value);
+    const A1 = pi*r1m*r1m;
+    const A2 = pi*r2m*r2m;
+    const v1 = +el_v1.value;
+    const v2 = v1*(A1/A2);
+    const Q  = A1*v1;
+    k_a1.textContent=fmt(A1,4); k_a2.textContent=fmt(A2,4); k_v2.textContent=fmt(v2,2); k_q.textContent=fmt(Q,4);
+    if(reset){ p0.length=0; for(let i=0;i<140;i++){ p0.push({x:Math.random(), y:Math.random(), s:Math.random()}); } }
+  }
+
+  function drawContinuity(dt){
+    const w=cv0.width, h=cv0.height; cx0.clearRect(0,0,w,h);
+    const r1 = +el_r1.value; // cm (visual)
+    const r2 = +el_r2.value;
+    const v1 = +el_v1.value; // m/s
+    const A1 = pi*cmToM(r1)**2, A2 = pi*cmToM(r2)**2; const v2=v1*(A1/A2);
+
+    // Fundo decorativo
+    const grad=cx0.createLinearGradient(0,0,w,h); grad.addColorStop(0,'#0c143a'); grad.addColorStop(1,'#0a0f2c');
+    cx0.fillStyle=grad; cx0.fillRect(0,0,w,h);
+
+    // Tubo: dois trechos unidos
+    const mid = w*0.52; const y=h*0.5; const rpx1=r1*3, rpx2=r2*3; // escala visual
+    cx0.fillStyle='#132259'; cx0.strokeStyle='#2a3c80'; cx0.lineWidth=4;
+    cx0.beginPath();
+    cx0.moveTo(40,y-rpx1); cx0.lineTo(mid-60,y-rpx1); cx0.quadraticCurveTo(mid-20,y-rpx1, mid-20,y-rpx2);
+    cx0.lineTo(mid-20,y+rpx2); cx0.quadraticCurveTo(mid-20,y+rpx1, mid-60,y+rpx1); cx0.lineTo(40,y+rpx1);
+    cx0.closePath(); cx0.fill(); cx0.stroke();
+    cx0.beginPath();
+    cx0.moveTo(mid+20,y-rpx2); cx0.lineTo(w-40,y-rpx2); cx0.lineTo(w-40,y+rpx2); cx0.lineTo(mid+20,y+rpx2); cx0.closePath(); cx0.fill(); cx0.stroke();
+
+    // Partículas
+    const speed1 = v1*80, speed2 = v2*80; // px/s
+    for(const o of p0){
+      // trajetória: 0..0.48 => trecho1; 0.48..1 => trecho2
+      o.x += dt * (o.x<0.48? speed1/w : speed2/w) * (0.7+o.s*0.6);
+      if(o.x>1) o.x=0;
+      const rx = o.x<0.48 ? rpx1 : rpx2;
+      const xx = lerp(40, w-40, o.x);
+      const yy = y + (Math.sin(o.s*6.28 + o.x*9)*0.2 + (o.s-0.5))* (rx*0.9);
+      const hue = o.x<0.48? '#77ffd9' : '#6aa8ff';
+      cx0.fillStyle=hue; cx0.beginPath(); cx0.arc(xx,yy,3+o.s*2,0,pi*2); cx0.fill();
+    }
+
+    // Setas e rótulos
+    cx0.fillStyle='#eaf0ff'; cx0.font='14px Inter';
+    cx0.fillText('A₁, v₁', 60, y - rpx1 - 10);
+    cx0.fillText('A₂, v₂', w-120, y - rpx2 - 10);
+    drawArrow(cx0, 80, y - rpx1 - 30, 160, y - rpx1 - 30, '#77ffd9');
+    drawArrow(cx0, w-180, y - rpx2 - 30, w-100, y - rpx2 - 30, '#6aa8ff');
+  }
+
+  function drawArrow(ctx,x1,y1,x2,y2,color){
+    ctx.strokeStyle=color; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke();
+    const ang = Math.atan2(y2-y1,x2-x1); ctx.beginPath(); ctx.moveTo(x2,y2);
+    ctx.lineTo(x2-10*Math.cos(ang-0.4), y2-10*Math.sin(ang-0.4));
+    ctx.lineTo(x2-10*Math.cos(ang+0.4), y2-10*Math.sin(ang+0.4)); ctx.closePath(); ctx.fillStyle=color; ctx.fill();
+  }
+
+  // ======================== (1) VENTURI ========================
+  const cv1 = document.getElementById('cv1'); const cx1=cv1.getContext('2d');
+  const el_rhoV = document.getElementById('rhoV');
+  const el_v1v = document.getElementById('v1v');
+  const el_ratio = document.getElementById('ratio');
+  const v_rhoV = document.getElementById('v_rhoV');
+  const v_v1v = document.getElementById('v_v1v');
+  const v_ratio = document.getElementById('v_ratio');
+  const k_v2v = document.getElementById('k_v2v');
+  const k_dp  = document.getElementById('k_dp');
+  const k_dh  = document.getElementById('k_dh');
+
+  function resetVenturi(){ el_rhoV.value=1000; el_v1v.value=2.0; el_ratio.value=0.4; updateVenturi(true); }
+  function updateVenturi(reset=false){
+    v_rhoV.textContent=el_rhoV.value; v_v1v.textContent=fmt(el_v1v.value,1); v_ratio.textContent=fmt(el_ratio.value,2);
+    const rho = +el_rhoV.value; const v1 = +el_v1v.value; const ratio = +el_ratio.value; // A2/A1
+    const v2 = v1*(1/ratio); // continuidade
+    const dP = 0.5*rho*(v2*v2 - v1*v1); // P2 - P1 (negativo); queremos ΔP=P1-P2=-dP
+    const dPpos = -dP;
+    const dh = dPpos/(1000*g); // manômetro água (~ρ=1000)
+    k_v2v.textContent=fmt(v2,2); k_dp.textContent=fmt(dPpos,1); k_dh.textContent=fmt(dh,3);
+    if(reset){ /* nada específico */ }
+  }
+
+  function drawVenturi(dt){
+    const w=cv1.width, h=cv1.height; cx1.clearRect(0,0,w,h);
+    const rho = +el_rhoV.value; const v1 = +el_v1v.value; const ratio = +el_ratio.value; const v2=v1*(1/ratio);
+    const mid=w*0.45; const y=h*0.5; const R1=60; const R2=R1*ratio; // visual
+
+    // Fundo
+    const grad=cx1.createLinearGradient(0,0,w,h); grad.addColorStop(0,'#0c173e'); grad.addColorStop(1,'#0a102b');
+    cx1.fillStyle=grad; cx1.fillRect(0,0,w,h);
+
+    // Corpo do venturi
+    cx1.fillStyle='#13235a'; cx1.strokeStyle='#2a3c80'; cx1.lineWidth=4;
+    cx1.beginPath();
+    cx1.moveTo(60,y-R1); cx1.lineTo(mid-80,y-R1); cx1.quadraticCurveTo(mid-40,y-R1, mid-20,y-R2);
+    cx1.lineTo(mid-20,y+R2); cx1.quadraticCurveTo(mid-40,y+R1, mid-80,y+R1); cx1.lineTo(60,y+R1);
+    cx1.closePath(); cx1.fill(); cx1.stroke();
+    cx1.beginPath();
+    cx1.moveTo(mid+20,y-R2); cx1.quadraticCurveTo(mid+40,y-R1, mid+80,y-R1); cx1.lineTo(w-60,y-R1);
+    cx1.lineTo(w-60,y+R1); cx1.lineTo(mid+80,y+R1); cx1.quadraticCurveTo(mid+40,y+R1, mid+20,y+R2);
+    cx1.closePath(); cx1.fill(); cx1.stroke();
+
+    // Partículas de fluxo
+    const N=130; for(let i=0;i<N;i++){
+      const t=(i/ N + (performance.now()%4000)/4000)%1; // 0..1
+      const x = lerp(80, w-80, t);
+      const localR = (x<mid? lerp(R1,R2, (x-80)/(mid-100)) : lerp(R2,R1, (x-mid)/(w-160)) );
+      const y0 = y + (Math.sin(i*0.2 + t*18)*0.2) * (localR*0.9);
+      const c = t<0.5? '#77ffd9' : '#6aa8ff';
+      cx1.fillStyle=c; cx1.beginPath(); cx1.arc(x,y0, 2.2+ (localR<R1?1.3:0), 0, pi*2); cx1.fill();
+    }
+
+    // Manômetros (duas colunas)
+    const dP = 0.5*rho*(v2*v2 - v1*v1); const dPpos=-dP; const dh = dPpos/(1000*g); // água
+    const baseY = y+R1+40; const colMax=120;
+    const h1 = 30; // referência
+    const h2 = clamp(h1 + dh*80, 0, colMax);
+    drawManometer(cx1, 130, baseY, h1, '#77ffd9');
+    drawManometer(cx1, w-130, baseY, h2, '#6aa8ff');
+    cx1.fillStyle='#eaf0ff'; cx1.font='14px Inter';
+    cx1.fillText('P₁', 120, baseY - h1 - 12);
+    cx1.fillText('P₂', w-140, baseY - h2 - 12);
+  }
+  function drawManometer(ctx, x, baseY, hcol, color){
+    ctx.strokeStyle=color; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.moveTo(x-20, baseY); ctx.lineTo(x-20, baseY-140); ctx.moveTo(x+20, baseY); ctx.lineTo(x+20, baseY-140); ctx.stroke();
+    ctx.fillStyle=color; ctx.fillRect(x-20, baseY-hcol, 40, hcol);
+  }
+
+  // ===================== (2) HIDROSTÁTICA ======================
+  const cv2 = document.getElementById('cv2'); const cx2=cv2.getContext('2d');
+  const el_rhoH=document.getElementById('rhoH'); const v_rhoH=document.getElementById('v_rhoH');
+  const el_h=document.getElementById('h'); const v_h=document.getElementById('v_h');
+  const k_ph=document.getElementById('k_ph'); const k_phatm=document.getElementById('k_phatm');
+
+  function resetHydro(){ el_rhoH.value=1000; el_h.value=8; updateHydro(); }
+  function updateHydro(){
+    v_rhoH.textContent=el_rhoH.value; v_h.textContent=fmt(el_h.value,1);
+    const dP = (+el_rhoH.value) * g * (+el_h.value); // Pa
+    k_ph.textContent=fmt(dP,0);
+    k_phatm.textContent=fmt(dP/101325,3);
+  }
+
+  function drawHydro(dt){
+    const w=cv2.width,h=cv2.height; cx2.clearRect(0,0,w,h);
+    const rho=+el_rhoH.value; const H=+el_h.value;
+    const grad=cx2.createLinearGradient(0,0,0,h); grad.addColorStop(0,'#0c1b5a'); grad.addColorStop(1,'#061034');
+    cx2.fillStyle=grad; cx2.fillRect(0,0,w,h);
+
+    // Tanque e mergulhador
+    const level = h*0.2; // superfície
+    cx2.fillStyle='#0a153f'; cx2.fillRect(60, level, w-120, h-level-60);
+    // gradiente de pressão (barras horizontais mais brilhantes conforme profundidade)
+    for(let i=0;i<14;i++){
+      const yy = lerp(level+10, h-70, i/13);
+      const alpha = i/13; cx2.fillStyle=`rgba(119,255,217,${0.05+alpha*0.15})`;
+      cx2.fillRect(70, yy, w-140, 6);
+    }
+    // bolhas subindo
+    for(let i=0;i<50;i++){
+      const t=(performance.now()/1000 + i*3)%10; const yy = (h-80) - (t*30 % (h-120)); const xx= 90 + (i*41 % (w-180));
+      cx2.fillStyle='#77ffd9aa'; cx2.beginPath(); cx2.arc(xx,yy,1.5+(i%3),0,pi*2); cx2.fill();
+    }
+    // Mergulhador (ícone simples)
+    const y0 = lerp(level+30, h-90, clamp(H/30,0,1));
+    cx2.fillStyle='#ffd780'; cx2.beginPath(); cx2.arc(180,y0,10,0,pi*2); cx2.fill(); // cabeça
+    cx2.fillStyle='#6aa8ff'; cx2.fillRect(170,y0+10,20,40); // corpo
+    // Manômetro
+    const dP = rho*g*H; const gauge = clamp(dP/ (101325*3), 0, 1); // até ~3 atm extra
+    cx2.strokeStyle='#ff7ad9'; cx2.lineWidth=3; cx2.beginPath(); cx2.arc(300,y0,22, pi*0.8, pi*0.2, false); cx2.stroke();
+    const ang = lerp(pi*0.8, pi*0.2, gauge); cx2.beginPath(); cx2.moveTo(300,y0); cx2.lineTo(300+18*Math.cos(ang), y0+18*Math.sin(ang)); cx2.stroke();
+    cx2.fillStyle='#eaf0ff'; cx2.font='13px Inter'; cx2.fillText('ΔP', 292, y0-28);
+  }
+
+  // ================== (3) DENSIDADE / EMPUXO ==================
+  const cv3=document.getElementById('cv3'); const cx3=cv3.getContext('2d');
+  const el_rhof=document.getElementById('rhof'); const v_rhof=document.getElementById('v_rhof');
+  const el_rhos=document.getElementById('rhos'); const v_rhos=document.getElementById('v_rhos');
+  const el_size=document.getElementById('size'); const v_size=document.getElementById('v_size');
+  const k_frac=document.getElementById('k_frac'); const k_emp=document.getElementById('k_emp');
+  let block={y:0, vy:0};
+
+  function resetDensity(){ el_rhof.value=1000; el_rhos.value=800; el_size.value=12; block.y=0; block.vy=0; updateDensity(); }
+  function updateDensity(){
+    v_rhof.textContent=el_rhof.value; v_rhos.textContent=el_rhos.value; v_size.textContent=el_size.value;
+  }
+
+  function drawDensity(dt){
+    const w=cv3.width,h=cv3.height; cx3.clearRect(0,0,w,h);
+    const rhoF=+el_rhof.value, rhoS=+el_rhos.value; const size_cm=+el_size.value; const s=size_cm*3; // px
+    // Fundo tanque
+    const grad=cx3.createLinearGradient(0,0,0,h); grad.addColorStop(0,'#0d1952'); grad.addColorStop(1,'#071139');
+    cx3.fillStyle=grad; cx3.fillRect(0,0,w,h);
+    const level = h*0.25; cx3.fillStyle='#0a1550'; cx3.fillRect(80, level, w-160, h-level-60);
+    // Alvo de equilíbrio: fração submersa ~ rhoS/rhoF (até 1)
+    const frac = clamp(rhoS/rhoF, 0, 1);
+    const waterTop = level;
+    const waterBottom = h-60;
+    const yEquil = lerp(waterTop + s*(1-frac), waterBottom - s*frac, 0.5); // centro visando fração
+    // Dinâmica simples (amortecida)
+    if(!Number.isFinite(block.y)||block.y===0) block.y = waterTop + 40;
+    const k=8, c=3; const dy = yEquil - block.y; block.vy += dy*k*dt; block.vy *= Math.exp(-c*dt); block.y += block.vy*dt*60;
+    // Desenho do bloco
+    cx3.strokeStyle='#77ffd9'; cx3.lineWidth=3; cx3.strokeRect(200, block.y - s/2, s, s);
+    const subDepth = Math.max(0, (block.y + s/2) - waterTop);
+    const subHeight = clamp(subDepth, 0, s);
+    cx3.fillStyle='#77ffd944'; cx3.fillRect(200, block.y - s/2 + (s - subHeight), s, subHeight);
+    // Ondas
+    for(let i=0;i<40;i++){
+      const x=120 + i*20; const y=waterTop + Math.sin(i*0.5 + performance.now()/500)*2;
+      cx3.strokeStyle='#6aa8ff88'; cx3.beginPath(); cx3.moveTo(x,y); cx3.lineTo(x+10,y+1); cx3.stroke();
+    }
+    // KPIs
+    const V = (s/100)**3; // m³ (aprox: 100 px ~ 1 m para fins de leitura qualitativa)
+    const Vsub = V*frac; const Emp = rhoF*Vsub*g; k_frac.textContent=fmt(frac,2); k_emp.textContent=fmt(Emp,2);
+    cx3.fillStyle='#eaf0ff'; cx3.font='14px Inter'; cx3.fillText(frac<1? 'Flutua' : 'Afunda', 210, block.y - s/2 - 10);
+  }
+
+  // =================== (4) VISCOSIDADE / ESFERA ===================
+  const cv4=document.getElementById('cv4'); const cx4=cv4.getContext('2d');
+  const el_mu=document.getElementById('mu'); const v_mu=document.getElementById('v_mu');
+  const el_rhofV=document.getElementById('rhofV'); const v_rhofV=document.getElementById('v_rhofV');
+  const el_rhosV=document.getElementById('rhosV'); const v_rhosV=document.getElementById('v_rhosV');
+  const el_rV=document.getElementById('rV'); const v_rV=document.getElementById('v_rV');
+  const k_vt=document.getElementById('k_vt'); const k_tau=document.getElementById('k_tau');
+  let ball={y:0,v:0};
+
+  function resetVisc(){ el_mu.value=0.8; el_rhofV.value=1000; el_rhosV.value=2500; el_rV.value=8; ball.y=40; ball.v=0; updateVisc(); }
+  function updateVisc(){
+    v_mu.textContent=fmt(el_mu.value,2); v_rhofV.textContent=el_rhofV.value; v_rhosV.textContent=el_rhosV.value; v_rV.textContent=el_rV.value;
+  }
+
+  function viscNumbers(){
+    const mu=+el_mu.value; const rhoF=+el_rhofV.value; const rhoS=+el_rhosV.value; const r=+el_rV.value/1000; // m
+    const vt = (2*r*r*g*(rhoS-rhoF))/(9*mu); // m/s
+    const m = (4/3)*pi*Math.pow(r,3)*rhoS; const tau = m/(6*pi*mu*r); // s, constante de tempo aprox
+    return {vt: Math.max(0,vt), tau: Math.max(0.05,tau)};
+  }
+
+  function drawVisc(dt){
+    const w=cv4.width,h=cv4.height; cx4.clearRect(0,0,w,h);
+    const {vt,tau} = viscNumbers(); k_vt.textContent=fmt(vt,3); k_tau.textContent=fmt(tau,2);
+    // Fundo coluna
+    const grad=cx4.createLinearGradient(0,0,0,h); grad.addColorStop(0,'#0b153f'); grad.addColorStop(1,'#091033');
+    cx4.fillStyle=grad; cx4.fillRect(0,0,w,h);
+    cx4.fillStyle='#0a154c'; cx4.fillRect(w*0.35, 40, w*0.30, h-100);
+    // Dinâmica: aproximação exponencial para vt
+    const pxPerMs = 90; // escala
+    const vyTarget = vt*pxPerMs; ball.v += (vyTarget - ball.v)*(1 - Math.exp(-dt/tau));
+    ball.y += ball.v*dt; if(ball.y>h-90){ ball.y=h-90; ball.v=0; }
+    // esfera
+    const cx=w*0.5; cx4.fillStyle='#ff7ad9'; cx4.beginPath(); cx4.arc(cx, ball.y, 16, 0, pi*2); cx4.fill();
+    // Trilha
+    for(let i=0;i<10;i++){
+      cx4.fillStyle=`rgba(255,122,217,${0.12*(10-i)})`; cx4.beginPath(); cx4.arc(cx, ball.y - i*ball.v*0.03, 16-i, 0, pi*2); cx4.fill();
+    }
+    // Rótulos
+    cx4.fillStyle='#eaf0ff'; cx4.font='14px Inter'; cx4.fillText('Mais viscoso → queda mais lenta', w*0.35+10, h-70);
+  }
+
+  // ============================ RESIZE ============================
+  function fitCanvas(c){ const dpr=window.devicePixelRatio||1; const r=c.getBoundingClientRect(); c.width=r.width*dpr; c.height=r.height*dpr; c.getContext('2d').setTransform(dpr,0,0,dpr,0,0); }
+  function onResize(){ [cv0,cv1,cv2,cv3,cv4].forEach(fitCanvas); }
+  addEventListener('resize', onResize);
+  onResize();
+
+  // ============================ LOOP ============================
+  let last=performance.now();
+  function tick(){ const now=performance.now(); const dt=Math.min(0.05,(now-last)/1000); last=now;
+    updateContinuity(false); drawContinuity(dt);
+    updateVenturi(false); drawVenturi(dt);
+    updateHydro(); drawHydro(dt);
+    updateDensity(); drawDensity(dt);
+    updateVisc(); drawVisc(dt);
+    requestAnimationFrame(tick);
+  }
+  updateContinuity(true); updateVenturi(true); resetHydro(); resetDensity(); resetVisc(); tick();
+
+  // ============================ DOWNLOAD RELATÓRIO ============================
+  function downloadReport(){
+    const tpl = document.getElementById('relatorio').outerHTML;
+    const html = `<!doctype html><meta charset="utf-8"><title>Relatório — Mecânica dos Fluidos</title>${tpl}`;
+    const blob = new Blob([html], {type:'text/html'});
+    const a = document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='Relatorio_Fluidos_2EM.html'; a.click(); URL.revokeObjectURL(a.href);
+  }
+  function downloadExample(){
+    // Gera um relatório exemplo (preenchido) para o aluno BAIXAR
+    const exemplo = `<!doctype html><html lang='pt-BR'><meta charset='utf-8'><title>Exemplo — Relatório Fluidos</title>
+    <style>body{font:14px/1.6 Arial,sans-serif;padding:16px} h2{margin:0 0 8px}</style>
+    <h2>Modelo EXEMPLO — Mecânica dos Fluidos (2º EM)</h2>
+    <p><b>Aluno(a):</b> Maria dos Santos &nbsp; | &nbsp; <b>Turma:</b> 2º EM B &nbsp; | &nbsp; <b>Data:</b> 07/11/2025</p>
+    <p><b>Objetivo:</b> Investigar continuidade, efeito Venturi/Bernoulli, pressão hidrostática, densidade/empuxo e viscosidade.
+    </p>
+    <table border='1' cellpadding='6' cellspacing='0' width='100%'>
+      <tr><th>Simulador</th><th>Variáveis</th><th>Observações</th><th>Leituras</th></tr>
+      <tr><td>1) Vazão</td><td>r₁=6 cm, r₂=3 cm, v₁=1,6 m/s</td><td>Ao reduzir A₂, v₂ aumentou.</td><td>Q≈0,0018 m³/s; v₂≈6,4 m/s</td></tr>
+      <tr><td>2) Venturi</td><td>ρ=1000 kg/m³, v₁=2,0 m/s, A₂/A₁=0,4</td><td>Pressão caiu na garganta.</td><td>ΔP≈?; Δh≈?</td></tr>
+      <tr><td>3) Hidrostática</td><td>ρ=1000 kg/m³, h=8 m</td><td>Pressão aumenta com h.</td><td>ΔP≈78.480 Pa (0,77 atm)</td></tr>
+      <tr><td>4) Densidade</td><td>ρ_f=1000; ρ_obj=800</td><td>Bloco flutuou (fração≈0,80).</td><td>E≈ρ_f·V_sub·g</td></tr>
+      <tr><td>5) Viscosidade</td><td>μ=0,8 Pa·s, r=8 mm</td><td>Esfera atinge v_t rapidamente.</td><td>v_t≈… m/s; τ≈… s</td></tr>
+    </table>
+    <p><b>Conclusões:</b> A velocidade cresce onde a área diminui; pressão estática cai quando a velocidade cresce; ΔP=ρgh; empuxo depende de ρ_f e V_sub; maior μ → menor v_t.</p>`;
+    const blob = new Blob([exemplo], {type:'text/html'});
+    const a = document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='Relatorio_EXEMPLO_Fluidos_2EM.html'; a.click(); URL.revokeObjectURL(a.href);
+  }
+</script>
+</body>
+</html>
